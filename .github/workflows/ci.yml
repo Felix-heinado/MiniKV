@@ -55,8 +55,23 @@ jobs:
           import socket, time
           time.sleep(1)
           with socket.create_connection(("127.0.0.1", 7379), timeout=5) as s:
+              s.settimeout(5)
               s.sendall(b"PUT hello world\nGET hello\n")
-              data = s.recv(1024)
+              data = b""
+              while b"VALUE world\n" not in data:
+                  chunk = s.recv(1024)
+                  if not chunk:
+                      break
+                  data += chunk
               assert b"OK" in data and b"VALUE world" in data, data
           PY
-
+      - name: Container health check
+        run: |
+          for attempt in $(seq 1 10); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' minikv)
+            [ "$status" = "healthy" ] && exit 0
+            sleep 1
+          done
+          docker inspect minikv
+          docker logs minikv
+          exit 1

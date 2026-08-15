@@ -109,7 +109,7 @@ printf 'PUT name zhangziheng\nGET name\n' | nc 127.0.0.1 7379
 8. LRU 淘汰顺序。
 9. 缓存删除失效。
 
-CI 使用 GCC、Clang、ASan/UBSan，并执行 Docker TCP 协议冒烟测试。
+CI 使用 GCC、Clang、ASan/UBSan，并执行 Docker TCP 协议冒烟测试与容器健康检查；运行阶段使用非 root 用户。
 
 ## 性能基准
 

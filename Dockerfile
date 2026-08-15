@@ -14,5 +14,6 @@ RUN mkdir -p /data && chown minikv:minikv /data
 USER minikv
 VOLUME ["/data"]
 EXPOSE 7379
+HEALTHCHECK --interval=10s --timeout=3s --start-period=3s --retries=3 \
+    CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/7379 && printf "STATS\n" >&3 && grep -q "live_keys=" <&3'
 ENTRYPOINT ["/usr/local/bin/minikv_server", "7379", "/data"]
-

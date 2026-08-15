@@ -20,7 +20,8 @@ endif()
 
 if(MINIKV_ENABLE_SANITIZERS AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(minikv PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
-    target_link_options(minikv PRIVATE -fsanitize=address,undefined)
+    # minikv is a static library, so its final sanitizer runtime is linked by consumers.
+    target_link_options(minikv PUBLIC -fsanitize=address,undefined)
 endif()
 
 add_executable(minikv_cli src/main.cpp)
