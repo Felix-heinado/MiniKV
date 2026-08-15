@@ -20,6 +20,7 @@ namespace minikv {
 namespace {
 
 constexpr std::array<char, 4> kMagic{'M', 'K', 'V', '1'};
+// magic(4) + operation(1) + key_size(4) + value_size(4) + crc32(4)
 constexpr std::size_t kHeaderSize = 17;
 
 void append_u32(std::vector<char>& output, std::uint32_t value) {
@@ -65,6 +66,7 @@ void KVStore::open() {
         return;
     }
     std::filesystem::create_directories(options_.directory);
+    // 必须先回放旧日志重建索引，再以追加模式打开日志。
     recover();
     log_.open(log_path(), std::ios::binary | std::ios::app);
     if (!log_) {
@@ -95,6 +97,7 @@ void KVStore::put(const std::string& key, const std::string& value) {
     if (key.empty() || key.size() > options_.max_key_bytes || value.size() > options_.max_value_bytes) {
         throw std::invalid_argument("key or value exceeds configured limits");
     }
+    // 先持久化、后更新内存；如果写日志失败，内存不会暴露无法恢复的新值。
     append_record(Operation::Put, key, value);
     index_[key] = Entry{value};
     ++stats_.puts;
@@ -119,6 +122,7 @@ bool KVStore::erase(const std::string& key) {
     if (found == index_.end()) {
         return false;
     }
+    // Tombstone 让“删除”也能在重启回放时重现。
     append_record(Operation::Delete, key, {});
     index_.erase(found);
     ++stats_.deletes;
@@ -144,6 +148,7 @@ void KVStore::append_record(Operation operation, const std::string& key, const s
     if (!log_) {
         throw std::runtime_error("failed to append MiniKV record");
     }
+    // flush 只把 C++ 流缓冲交给操作系统；Always 模式再调用 fsync 请求落盘。
     log_.flush();
     if (options_.sync_policy == SyncPolicy::Always) {
         sync_log();
@@ -180,6 +185,8 @@ void KVStore::recover() {
         throw std::runtime_error("failed to read MiniKV log");
     }
 
+    // valid_bytes 始终指向最后一条完整且 CRC 正确的记录末尾。
+    // 一旦发现非法记录，余下部分按损坏尾部处理并截断。
     std::uint64_t valid_bytes = 0;
     while (valid_bytes + kHeaderSize <= file_size) {
         std::array<char, kHeaderSize> header{};
@@ -218,6 +225,7 @@ void KVStore::recover() {
             break;
         }
 
+        // 顺序回放天然实现“最后一次写入生效”。
         if (operation == static_cast<std::uint8_t>(Operation::Put)) {
             index_[key] = Entry{value};
         } else {
@@ -244,6 +252,7 @@ void KVStore::compact() {
     if (!output) {
         throw std::runtime_error("failed to create compacted log");
     }
+    // 内存索引只保留当前存活值，因此重写它即可丢弃旧版本和删除标记。
     for (const auto& [key, entry] : index_) {
         const auto payload = record_payload(static_cast<std::uint8_t>(Operation::Put), key, entry.value);
         std::vector<char> record;
@@ -258,6 +267,7 @@ void KVStore::compact() {
     }
     output.flush();
     output.close();
+    // 临时文件完整写好后才替换主日志，避免直接原地修改有效日志。
     log_.close();
     std::filesystem::rename(temporary, log_path());
     log_.open(log_path(), std::ios::binary | std::ios::app);

@@ -28,6 +28,7 @@ void set_nonblocking(int descriptor) {
 }
 
 void send_all(int descriptor, const std::string& response) {
+    // TCP send 可能只发送一部分数据，因此循环直到响应发完或连接异常。
     std::size_t sent = 0;
     while (sent < response.size()) {
         const auto count = send(descriptor, response.data() + sent, response.size() - sent, MSG_NOSIGNAL);
@@ -119,6 +120,7 @@ int main(int argc, char** argv) {
     listener_event.data.fd = listener;
     epoll_ctl(epoll, EPOLL_CTL_ADD, listener, &listener_event);
 
+    // TCP 是字节流，每个连接单独保留未组成完整一行的半包数据。
     std::unordered_map<int, std::string> buffers;
     std::array<epoll_event, kMaxEvents> events{};
     std::cout << "MiniKV server listening on 0.0.0.0:" << port << '\n';
@@ -134,6 +136,7 @@ int main(int argc, char** argv) {
         for (int i = 0; i < ready; ++i) {
             const int descriptor = events[static_cast<std::size_t>(i)].data.fd;
             if (descriptor == listener) {
+                // listener 已设为非阻塞：一次事件尽量 accept 完所有待处理连接。
                 while (true) {
                     const int client = accept(listener, nullptr, nullptr);
                     if (client < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
@@ -161,6 +164,7 @@ int main(int argc, char** argv) {
                 } else if (count == 0) {
                     closed = true;
                 } else if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                    // 当前可读数据已经取完，回到 epoll_wait 等待下一次事件。
                     break;
                 } else if (errno != EINTR) {
                     closed = true;
@@ -169,6 +173,7 @@ int main(int argc, char** argv) {
 
             auto& buffer = buffers[descriptor];
             std::size_t newline = 0;
+            // 用换行符定义应用层消息边界，同时处理 TCP 粘包和半包。
             while ((newline = buffer.find('\n')) != std::string::npos) {
                 std::string line = buffer.substr(0, newline);
                 buffer.erase(0, newline + 1);
@@ -190,4 +195,3 @@ int main(int argc, char** argv) {
         }
     }
 }
-

@@ -13,7 +13,8 @@ add_library(minikv
 )
 target_include_directories(minikv PUBLIC include)
 if(MSVC)
-    target_compile_options(minikv PRIVATE /W4 /permissive-)
+    # Source files contain Chinese teaching comments; parse source and diagnostics as UTF-8.
+    target_compile_options(minikv PRIVATE /W4 /permissive- /utf-8)
 else()
     target_compile_options(minikv PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
 endif()
@@ -32,6 +33,12 @@ target_link_libraries(minikv_tests PRIVATE minikv)
 
 add_executable(minikv_benchmark benchmark/benchmark.cpp)
 target_link_libraries(minikv_benchmark PRIVATE minikv)
+
+if(MSVC)
+    target_compile_options(minikv_cli PRIVATE /utf-8)
+    target_compile_options(minikv_tests PRIVATE /utf-8)
+    target_compile_options(minikv_benchmark PRIVATE /utf-8)
+endif()
 
 if(UNIX)
     add_executable(minikv_server src/server.cpp)
