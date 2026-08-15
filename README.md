@@ -88,14 +88,12 @@ printf 'PUT name zhangziheng\nGET name\n' | nc 127.0.0.1 7379
 
 进入 [`labs/minio-distributed`](labs/minio-distributed)，复制 `.env.example` 为 `.env` 后运行 `docker compose up -d`。演练会停止一个节点、验证对象读取、恢复节点并触发 Healing。只有实际运行并保存证据后，才可在简历中写具体实验结果。
 
-## 推荐阅读顺序
+## 工程文档
 
-1. [`docs/project-explained.md`](docs/project-explained.md)：为什么做、整体流程、技术选型和难点。
-2. [`docs/code-reading-guide.md`](docs/code-reading-guide.md)：按数据流阅读源码。
-3. [`docs/from-scratch-exercises.md`](docs/from-scratch-exercises.md)：核心模块手写练习。
-4. [`docs/interview-qa.md`](docs/interview-qa.md)：项目追问参考回答。
-5. [`docs/one-week-learning-plan.md`](docs/one-week-learning-plan.md)：45 小时总准备计划。
-6. [`docs/distributed-storage-basics.md`](docs/distributed-storage-basics.md)：分布式与对象存储边界。
+1. [`docs/project-explained.md`](docs/project-explained.md)：设计动机、整体流程、技术选型和难点。
+2. [`docs/distributed-storage-basics.md`](docs/distributed-storage-basics.md)：分布式与对象存储的能力边界。
+3. [`docs/performance-report.md`](docs/performance-report.md)：可复现性能实验记录模板。
+4. [`docs/failure-drill-report.md`](docs/failure-drill-report.md)：MinIO 故障演练记录模板。
 
 ## 明确边界
 

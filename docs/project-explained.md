@@ -80,10 +80,6 @@ Put 必须底层成功后再更新缓存，Delete 必须失效缓存，cache mis
 
 吞吐和尾延迟会受 read ratio、线程、value、cache、fsync、机器和数据规模影响。因此 benchmark 参数化并同时输出 errors、P50/P95/P99、disk reads、cache hit rate、log bytes；恢复和 Compaction 单独测量。
 
-## 三分钟回答参考
-
-我实现了一个 C++17/Linux 单机持久化 KV 引擎。写入采用 Bitcask 风格追加日志，每条二进制记录包含长度和 CRC32；内存哈希索引只保存 value 的 offset、大小和校验值，所以 value 不需要全量常驻内存。Get 先查 LRU，未命中再按 offset 读取磁盘并校验 CRC。启动时顺序回放日志重建索引，遇到半条记录或 CRC 错误会截断到最后有效位置。系统还支持 Delete tombstone、Compaction、`shared_mutex` 并发访问，以及 Linux 非阻塞 socket 和 epoll TCP 服务。难点主要是覆盖写、删除、压缩后 offset 的一致性，以及 Compaction 中断时文件切换恢复。我用 14 项自动测试和参数化 benchmark 验证正确性、缓存效果、读写延迟、恢复耗时和空间回收。项目仍是单机引擎；分布式对象存储部分我单独用 MinIO 四节点实验学习故障和 Healing，不把它说成自研分布式系统。
-
 ## 当前限制与下一步
 
 如果继续工程化，我会先用长期打开的 fd 和 `pread` 减少每次 Get 打开文件的开销，再做 segment rotation/hint file 加快恢复，然后用 group commit 平衡 fsync 吞吐与持久性，最后根据 profiling 决定是否使用分片锁和后台 Compaction。每一步都先以基准和故障测试证明收益。
