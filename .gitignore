@@ -1,0 +1,7 @@
+/build/
+/data/
+/benchmark-results/
+*.log
+.vscode/
+.idea/
+
