@@ -2,7 +2,7 @@
 
 ## 为什么选 Bitcask，而不是直接实现 LSM Tree？
 
-Bitcask 的写路径和恢复模型更直接，一周内可以把磁盘格式、索引、崩溃恢复和 Compaction 全部讲清楚。LSM Tree 还涉及 MemTable、SSTable、层级 Compaction、Bloom Filter 等更多模块，适合作为后续升级。
+Bitcask 的写路径和恢复模型更直接，可以先完整验证磁盘格式、索引、崩溃恢复和 Compaction。LSM Tree 还涉及 MemTable、SSTable、层级 Compaction、Bloom Filter 等模块，适合作为后续演进方向。
 
 ## Put 的顺序为什么是先写日志，再更新索引？
 
