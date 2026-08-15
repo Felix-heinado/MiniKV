@@ -9,6 +9,7 @@ option(MINIKV_ENABLE_SANITIZERS "Enable ASan and UBSan" OFF)
 
 add_library(minikv
     src/crc32.cpp
+    src/log_format.cpp
     src/kv_store.cpp
 )
 target_include_directories(minikv PUBLIC include)

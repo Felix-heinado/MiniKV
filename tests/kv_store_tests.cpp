@@ -62,6 +62,18 @@ void test_restart_recovery() {
     std::filesystem::remove_all(dir);
 }
 
+void test_offset_index_reads_value_from_log() {
+    const auto dir = fresh_dir("offset");
+    minikv::KVStore store({dir});
+    store.open();
+    store.put("large", std::string(4096, 'x'));
+    require(store.stats().disk_reads == 0, "put unexpectedly read value from disk");
+    require(store.get("large") == std::string(4096, 'x'), "offset read returned wrong value");
+    require(store.stats().disk_reads == 1, "get did not read value from log");
+    store.close();
+    std::filesystem::remove_all(dir);
+}
+
 void test_partial_tail_recovery() {
     const auto dir = fresh_dir("partial");
     {
@@ -109,6 +121,27 @@ void test_crc_corruption_recovery() {
         require(store.stats().truncated_bytes > 0, "CRC corruption was not reported");
     }
     require(std::filesystem::file_size(log) < original_size, "corrupted suffix was not truncated");
+    std::filesystem::remove_all(dir);
+}
+
+void test_online_corruption_is_not_returned() {
+    const auto dir = fresh_dir("online_crc");
+    minikv::KVStore store({dir});
+    store.open();
+    store.put("key", "value");
+    {
+        std::fstream file(dir / "minikv.log", std::ios::binary | std::ios::in | std::ios::out);
+        file.seekp(-1, std::ios::end);
+        file.put('X');
+    }
+    bool detected = false;
+    try {
+        static_cast<void>(store.get("key"));
+    } catch (const std::runtime_error&) {
+        detected = true;
+    }
+    require(detected, "online CRC corruption returned an invalid value");
+    store.close();
     std::filesystem::remove_all(dir);
 }
 
@@ -164,6 +197,26 @@ void test_compaction() {
     std::filesystem::remove_all(dir);
 }
 
+void test_orphan_compaction_file_recovery() {
+    const auto dir = fresh_dir("compact_artifact");
+    {
+        minikv::KVStore store({dir});
+        store.open();
+        store.put("survivor", "value");
+    }
+    std::filesystem::rename(dir / "minikv.log", dir / "minikv.compact");
+    {
+        minikv::KVStore recovered({dir});
+        recovered.open();
+        require(recovered.get("survivor") == "value",
+                "orphan compaction file was not recovered");
+    }
+    require(std::filesystem::exists(dir / "minikv.log"), "active log was not restored");
+    require(!std::filesystem::exists(dir / "minikv.compact"),
+            "compaction artifact was not consumed");
+    std::filesystem::remove_all(dir);
+}
+
 void test_concurrent_access() {
     const auto dir = fresh_dir("concurrent");
     minikv::KVStore store({dir});
@@ -216,8 +269,52 @@ void test_cached_store_invalidation() {
     store.open();
     store.put("a", "1");
     require(store.get("a") == "1", "cached store read failed");
+    require(store.cache_stats().hits == 1, "put value was not served from cache");
+    require(store.stats().disk_reads == 0, "cache hit unexpectedly accessed disk");
     require(store.erase("a"), "cached store delete failed");
     require(!store.get("a"), "deleted value remained in cache");
+    store.close();
+    std::filesystem::remove_all(dir);
+}
+
+void test_cache_miss_reads_disk_once() {
+    const auto dir = fresh_dir("cache_miss");
+    {
+        minikv::KVStore writer({dir});
+        writer.open();
+        writer.put("a", "value");
+    }
+    minikv::CachedKVStore store({dir}, 2);
+    store.open();
+    require(store.get("a") == "value", "cache miss failed to load value");
+    require(store.get("a") == "value", "cache refill failed");
+    require(store.cache_stats().misses == 1 && store.cache_stats().hits == 1,
+            "unexpected cache hit/miss counts");
+    require(store.stats().disk_reads == 1, "cache did not avoid the second disk read");
+    store.close();
+    std::filesystem::remove_all(dir);
+}
+
+void test_cached_store_concurrent_delete_does_not_leave_stale_value() {
+    const auto dir = fresh_dir("cache_concurrent_delete");
+    minikv::CachedKVStore store({dir}, 2);
+    store.open();
+    store.put("key", "value");
+    std::atomic<bool> start{false};
+    std::thread reader([&] {
+        while (!start.load()) {
+        }
+        for (int i = 0; i < 100; ++i) {
+            static_cast<void>(store.get("key"));
+        }
+    });
+    std::thread deleter([&] {
+        start = true;
+        static_cast<void>(store.erase("key"));
+    });
+    reader.join();
+    deleter.join();
+    require(!store.get("key"), "concurrent delete left a stale cached value");
     store.close();
     std::filesystem::remove_all(dir);
 }
@@ -228,13 +325,19 @@ int main() {
     const std::vector<std::pair<std::string, void (*)()>> tests{
         {"crud_and_overwrite", test_crud_and_overwrite},
         {"restart_recovery", test_restart_recovery},
+        {"offset_index_reads_value_from_log", test_offset_index_reads_value_from_log},
         {"partial_tail_recovery", test_partial_tail_recovery},
         {"crc_corruption_recovery", test_crc_corruption_recovery},
+        {"online_corruption_is_not_returned", test_online_corruption_is_not_returned},
         {"validation_and_closed_state", test_validation_and_closed_state},
         {"compaction", test_compaction},
+        {"orphan_compaction_file_recovery", test_orphan_compaction_file_recovery},
         {"concurrent_access", test_concurrent_access},
         {"lru_cache", test_lru_cache},
         {"cached_store_invalidation", test_cached_store_invalidation},
+        {"cache_miss_reads_disk_once", test_cache_miss_reads_disk_once},
+        {"cached_store_concurrent_delete_does_not_leave_stale_value",
+         test_cached_store_concurrent_delete_does_not_leave_stale_value},
     };
     for (const auto& [name, test] : tests) {
         try {

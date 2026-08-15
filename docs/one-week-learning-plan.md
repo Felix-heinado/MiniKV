@@ -1,82 +1,84 @@
-# MiniKV 一周学习与面试准备
+# 一周 45 小时准备计划
 
-目标不是背诵代码，而是每天完成“原理说明 + 画图 + 运行验证 + 常见追问”四件事。
+总原则：项目最多 22 小时，剩余时间用于 C++、算法和系统基础。仓库已经实现功能，你的任务是理解、手写关键模块、运行证据，而不是继续堆特性。
 
-## 第 1 天：KV 与 Bitcask 主线
+## 时间分配
 
-- 会解释 key/value、内存索引、追加日志、覆盖写、删除标记。
-- 手画 Put/Get/Delete 流程。
-- 阅读 `kv_store.h` 和 `append_record()`。
-- 能回答：为什么不用原地更新文件？
+| 模块 | 小时 | 验收结果 |
+|---|---:|---|
+| MiniKV 核心与代码阅读 | 8 | 能画 Put/Get/Recovery/Compaction，指源码讲失败路径 |
+| 性能矩阵与稳定性 | 4 | 能运行 benchmark、解释 14 项测试和一组对比 |
+| MinIO 对象存储实验 | 5 | 实际完成四节点启动、停一节点、恢复与 Healing 记录 |
+| 项目表达与模拟追问 | 5 | 1/3/10 分钟版本各讲两遍，回答限制与下一步 |
+| C++ 基础重拾 | 8 | RAII、移动语义、智能指针、STL、并发、虚函数/对象模型 |
+| 手撕算法 | 9 | 12～15 题独立写出并解释复杂度和边界 |
+| OS/网络/存储八股 | 5 | 进程线程、锁、虚存、文件 I/O、TCP、epoll、fsync、缓存 |
+| 模拟面试 | 1 | 一次 45～60 分钟完整模拟 |
+| 合计 | 45 | |
 
-## 第 2 天：二进制格式与恢复
+## 7 天安排
 
-- 理解 magic、operation、长度字段、CRC32。
-- 跟踪 `recover()` 如何重建索引。
-- 人工在日志末尾追加垃圾，观察重启截断。
-- 能回答：如何区分完整记录和半条记录？
+### Day 1：6.5h
 
-## 第 3 天：并发与 Linux 持久化
+- MiniKV 3h：读 `log_format`、Put/Get/Delete，手画磁盘记录和 offset。
+- C++ 2h：引用、const、RAII、智能指针、移动语义。
+- 算法 1.5h：两数之和、二分左右边界、最长无重复子串。
 
-- 理解 `shared_lock`、`unique_lock`、读多写少场景。
-- 理解 `flush` 与 `fsync` 的区别。
-- 运行并发测试。
-- 能回答：锁的粒度是什么？当前实现的性能瓶颈在哪里？
+### Day 2：6.5h
 
-## 第 4 天：Compaction 与 LRU
+- MiniKV 3h：Recovery、CRC、尾部截断，运行对应测试。
+- C++ 1.5h：STL 容器、迭代器失效、unordered_map/list。
+- 算法 2h：反转/合并链表、环入口、倒数第 N 个。
 
-- 理解旧值为什么占空间，以及 Compaction 如何只保留最新值。
-- 用“哈希表 + 双向链表”手写 LRU 操作图。
-- 能回答：LRU 的 Get/Put 为什么是 O(1)？
+### Day 3：6.5h
 
-## 第 5 天：TCP、非阻塞 I/O 与 epoll
+- MiniKV 2.5h：Compaction、残留文件恢复、shared_mutex。
+- OS/存储 2h：页缓存、flush/fsync、文件描述符、锁。
+- 算法 2h：有效括号、Top K、快速排序。
 
-- 理解 socket、bind、listen、accept、recv、send。
-- 理解阻塞与非阻塞的区别。
-- 画出一个 epoll 线程管理多个连接的流程。
-- 能回答：当前服务为什么仍不是完整高并发生产系统？
+### Day 4：6.5h
 
-## 第 6 天：测试、Sanitizer 与压测
+- MiniKV 2h：LRU、cache-aside、hit/miss/disk_reads。
+- 网络 2h：TCP 半包粘包、阻塞/非阻塞、select/epoll、Reactor。
+- 算法 2.5h：层序、最大深度、LCA、岛屿数量。
 
-- 逐个解释 9 项测试覆盖的风险：CRUD、恢复、异常尾部、CRC 损坏、参数边界、Compaction、并发、LRU 和缓存一致性。
-- 理解 ASan/UBSan 分别检查什么。
-- 理解吞吐量、P50/P95/P99。
-- 记录机器配置和真实基准结果。
+### Day 5：6.5h
 
-## 第 7 天：项目复盘与岗位映射
+- 性能 3h：跑读写比、value、线程、cache、sync 对比，填写报告。
+- C++ 2h：线程、mutex、condition_variable、原子变量。
+- 手写 1.5h：LRU 或生产者—消费者，计时并讲复杂度。
 
-- 用 3 分钟完整介绍项目。
-- 用 10 分钟讲读写、恢复、并发、Compaction、LRU。
-- 准备“当前限制”和“下一步优化”，避免夸大。
-- 将 CI 实际通过结果和真实基准数字写入简历。
+### Day 6：6.5h
 
-## 每天的验收标准
+- MinIO 4h：启动四节点、上传对象、停一节点、读取、恢复、Healing，保存证据。
+- 分布式/对象存储 1.5h：复制与纠删码、对象/块/文件区别、一致性边界。
+- 项目表达 1h：录一次三分钟介绍并纠正夸大措辞。
 
-每天结束前都完成以下四项，做不到就不要急着进入下一天：
+### Day 7：6h
 
-1. 不看文档手画当天模块的数据流或结构图。
-2. 指着源代码说出核心函数的输入、输出、锁和异常路径。
-3. 亲手运行至少一个能证明功能的测试，并解释测试为什么有效。
-4. 用自己的话回答当天追问，不能只背术语。
+- MinIO 报告 1h：整理实际输出和限制。
+- 项目表达 2h：逐题回答 `interview-qa.md`，1 分钟和 10 分钟版本。
+- C++/算法补漏 2h：重做本周失败题和薄弱基础。
+- 模拟面试 1h：项目 25 分钟、C++/系统 15 分钟、算法 20 分钟。
 
-## 一周内必须会讲，暂时不用深挖
+## 算法最低集合
 
-必须会讲：`unordered_map`、追加日志、二进制记录、CRC32、日志回放、`shared_mutex`、Compaction、LRU、非阻塞 Socket、epoll、吞吐量和分位延迟。
+链表：反转、合并、环与入口、倒数第 N 个。数组/字符串：两数之和、二分边界、有效括号、最长无重复、Top K、快排。树/图：层序、最大深度、LCA、岛屿数量。并发：生产者—消费者。
 
-知道边界即可：页缓存、`fsync`、Reactor、Sanitizer、Docker 和 CI。
+这些不是都属于“简单代码”：难点在 15～25 分钟内无提示写对、覆盖空输入和边界、解释复杂度，并能回应追问和改写。
 
-本周不作为简历能力声称：Raft、多副本、分片重平衡、Hadoop、S3 协议、Lustre / GPFS / GlusterFS 内部实现。
+## C++ 最低集合
 
-## 代码阅读顺序
+- 生命周期、栈/堆、RAII、拷贝与移动、Rule of 0/3/5。
+- 指针/引用/const、智能指针、lambda、异常安全。
+- vector/list/map/unordered_map 的结构、复杂度和迭代器失效。
+- 虚函数、继承、对象切片只需讲基础，不深挖模板元编程。
+- mutex/shared_mutex/condition_variable/atomic，知道 data race 和死锁条件。
 
-1. `include/minikv/kv_store.h`：先看公开 API、配置和统计字段。
-2. `src/kv_store.cpp`：依次看 `put/get/erase`、`append_record`、`recover`、`compact`。
-3. `include/minikv/lru_cache.h`：对照链表头尾理解访问与淘汰。
-4. `include/minikv/cached_kv_store.h`：理解缓存只是存储层外的包装。
-5. `src/server.cpp`：从 `socket -> bind -> listen -> epoll_wait -> recv -> execute` 顺序阅读。
-6. `tests/kv_store_tests.cpp`：把每项测试对应到一种故障风险。
-7. `benchmark/benchmark.cpp`：理解计时、排序、吞吐量和百分位的计算。
+## 最终验收
 
-## 三分钟介绍模板
-
-MiniKV 是我为了学习 C++/Linux 存储后台而实现的单机持久化 KV 引擎。它采用 Bitcask 风格设计，写操作顺序追加到日志，内存哈希索引保存每个 key 的最新值，因此读操作平均复杂度为 O(1)。日志记录包含长度和 CRC，启动时逐条扫描恢复；如果最后一条记录因异常退出写入不完整，系统会截断到最后一个有效位置。并发控制使用 shared_mutex，读操作可并发、写操作互斥；同时实现 Compaction 清理旧记录，以及哈希表加双向链表的 LRU 缓存。Linux 服务端使用非阻塞 socket 和 epoll，项目通过自动测试、Sanitizer、Docker 和基准程序验证正确性、稳定性与性能。
+1. 不看文档画出 MiniKV 和 MinIO 两张图，明确二者边界。
+2. 指源码讲清 Put/Get/Recovery/Compaction/LRU/epoll。
+3. 独立手写 LRU、日志恢复伪代码、生产者—消费者。
+4. 有一份真实性能报告和一份真实 MinIO 故障演练记录；没跑出的数字不说。
+5. 能诚实回答：没有生产级分布式经验，但具备哪些可验证能力、还缺什么。

@@ -5,6 +5,24 @@ on:
   pull_request:
 
 jobs:
+  source-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject trailing whitespace
+        run: |
+          if git grep -nI -e ' $' -- '*.cpp' '*.h' '*.md' '*.yml' '*.yaml'; then
+            echo "Trailing whitespace found"
+            exit 1
+          fi
+      - name: Verify source size remains reviewable
+        run: |
+          production_lines=$(find include src -type f \( -name '*.cpp' -o -name '*.h' \) -print0 | xargs -0 cat | wc -l)
+          test_benchmark_lines=$(find tests benchmark -type f -name '*.cpp' -print0 | xargs -0 cat | wc -l)
+          echo "production_cpp_lines=$production_lines"
+          echo "test_benchmark_cpp_lines=$test_benchmark_lines"
+          test "$production_lines" -le 1200
+
   build-test:
     runs-on: ubuntu-latest
     strategy:
@@ -28,7 +46,10 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
       - name: Benchmark smoke test
-        run: ./build/minikv_benchmark 1000
+        run: |
+          ./build/minikv_benchmark --operations=1000 --keys=100 --threads=2 --read-ratio=80 --value-size=100 --cache=on
+          ./build/minikv_benchmark --scenario=recovery --keys=100 --value-size=1024
+          ./build/minikv_benchmark --scenario=compaction --operations=1000 --keys=100 --value-size=100
 
   sanitizer:
     runs-on: ubuntu-latest
@@ -45,6 +66,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate MinIO lab Compose file
+        run: docker compose --env-file labs/minio-distributed/.env.example -f labs/minio-distributed/compose.yml config --quiet
       - name: Build image
         run: docker build -t minikv:ci .
       - name: Start server

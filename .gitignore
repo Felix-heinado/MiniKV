@@ -4,4 +4,5 @@
 *.log
 .vscode/
 .idea/
-
+labs/minio-distributed/.env
+labs/minio-distributed/drill-sample.txt

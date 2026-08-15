@@ -74,12 +74,16 @@ std::string execute(minikv::CachedKVStore& store, const std::string& line) {
     }
     if (command == "STATS") {
         const auto stats = store.stats();
+        const auto cache = store.cache_stats();
         std::ostringstream output;
         output << "live_keys=" << stats.live_keys << " puts=" << stats.puts
                << " gets=" << stats.gets << " deletes=" << stats.deletes
                << " recovered_records=" << stats.recovered_records
                << " truncated_bytes=" << stats.truncated_bytes
-               << " log_bytes=" << stats.log_bytes << " cache_size=" << store.cache_size() << '\n';
+               << " log_bytes=" << stats.log_bytes << " disk_reads=" << stats.disk_reads
+               << " cache_size=" << store.cache_size() << " cache_hits=" << cache.hits
+               << " cache_misses=" << cache.misses << " cache_evictions=" << cache.evictions
+               << '\n';
         return output.str();
     }
     return "ERROR unknown command\n";

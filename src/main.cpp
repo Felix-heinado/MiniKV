@@ -43,7 +43,8 @@ int main(int argc, char** argv) {
                       << " gets=" << stats.gets << " deletes=" << stats.deletes
                       << " recovered_records=" << stats.recovered_records
                       << " truncated_bytes=" << stats.truncated_bytes
-                      << " log_bytes=" << stats.log_bytes << '\n';
+                      << " log_bytes=" << stats.log_bytes
+                      << " disk_reads=" << stats.disk_reads << '\n';
         } else if (command == "QUIT" || command == "EXIT") {
             break;
         } else if (!command.empty()) {
@@ -51,4 +52,3 @@ int main(int argc, char** argv) {
         }
     }
 }
-

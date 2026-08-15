@@ -1,0 +1,59 @@
+name: minikv-minio-lab
+
+x-minio-common: &minio-common
+  image: ${MINIO_IMAGE}
+  command: server --console-address ":9001" http://minio{1...4}/data
+  environment:
+    MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+    MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+  healthcheck:
+    test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+    interval: 5s
+    timeout: 3s
+    retries: 20
+  networks: [minio-lab]
+
+services:
+  minio1:
+    <<: *minio-common
+    hostname: minio1
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [minio1-data:/data]
+  minio2:
+    <<: *minio-common
+    hostname: minio2
+    volumes: [minio2-data:/data]
+  minio3:
+    <<: *minio-common
+    hostname: minio3
+    volumes: [minio3-data:/data]
+  minio4:
+    <<: *minio-common
+    hostname: minio4
+    volumes: [minio4-data:/data]
+  mc:
+    image: ${MC_IMAGE}
+    depends_on:
+      minio1: {condition: service_healthy}
+      minio2: {condition: service_healthy}
+      minio3: {condition: service_healthy}
+      minio4: {condition: service_healthy}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        mc alias set lab http://minio1:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}" &&
+        mc mb --ignore-existing lab/minikv-lab &&
+        tail -f /dev/null
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    networks: [minio-lab]
+
+networks:
+  minio-lab:
+
+volumes:
+  minio1-data:
+  minio2-data:
+  minio3-data:
+  minio4-data:

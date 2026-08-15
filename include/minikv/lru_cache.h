@@ -29,6 +29,7 @@ public:
             // 链表尾部始终是最久未使用的条目。
             index_.erase(entries_.back().first);
             entries_.pop_back();
+            ++evictions_;
         }
     }
 
@@ -57,6 +58,11 @@ public:
         return index_.size();
     }
 
+    [[nodiscard]] std::uint64_t evictions() const {
+        std::lock_guard lock(mutex_);
+        return evictions_;
+    }
+
 private:
     using EntryList = std::list<std::pair<std::string, std::string>>;
     std::size_t capacity_;
@@ -65,6 +71,7 @@ private:
     EntryList entries_;
     // 哈希表保存链表迭代器，使查找、移动和删除均为平均 O(1)。
     std::unordered_map<std::string, EntryList::iterator> index_;
+    std::uint64_t evictions_{0};
 };
 
 }  // namespace minikv
